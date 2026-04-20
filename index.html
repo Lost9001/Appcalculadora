@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Calculadora Espacial | Universo de Cálculos</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      height: 100vh;
+      overflow: hidden;
+      background: #000000;
+      font-family: 'Segoe UI', 'Arial', 'Orbitron', monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+    }
+
+    /* Efeito de brilho cósmico no container */
+    .calculator {
+      position: relative;
+      z-index: 10;
+      background: rgba(8, 8, 20, 0.75);
+      backdrop-filter: blur(12px);
+      border-radius: 32px;
+      padding: 20px;
+      width: 300px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 20px 35px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(88, 130, 255, 0.2), 0 0 20px rgba(0, 255, 255, 0.3);
+      transition: all 0.3s ease;
+    }
+
+    .calculator:hover {
+      box-shadow: 0 0 25px rgba(0, 180, 255, 0.6), 0 0 5px white;
+      border-color: rgba(100, 200, 255, 0.6);
+    }
+
+    .display {
+      width: 100%;
+      height: 70px;
+      background: rgba(0, 0, 0, 0.85);
+      color: #0ff;
+      font-size: 2.2rem;
+      font-weight: bold;
+      text-align: right;
+      padding: 12px 15px;
+      border: none;
+      border-radius: 24px;
+      margin-bottom: 20px;
+      font-family: 'Orbitron', 'Courier New', monospace;
+      letter-spacing: 2px;
+      box-shadow: inset 0 0 8px rgba(0, 255, 255, 0.4), 0 2px 5px rgba(0,0,0,0.5);
+      pointer-events: none;
+      overflow-x: auto;
+      white-space: nowrap;
+      text-shadow: 0 0 5px #0af;
+    }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    button {
+      background: rgba(10, 10, 25, 0.85);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(80, 180, 255, 0.6);
+      color: #eef5ff;
+      font-size: 1.4rem;
+      font-weight: bold;
+      padding: 14px 0;
+      border-radius: 28px;
+      cursor: pointer;
+      transition: 0.2s linear;
+      font-family: 'Segoe UI', 'Arial', monospace;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      text-shadow: 0 0 3px cyan;
+    }
+
+    button:hover {
+      background: #2a6f9f;
+      color: white;
+      border-color: white;
+      box-shadow: 0 0 12px cyan;
+      transform: scale(0.97);
+    }
+
+    button:active {
+      transform: scale(0.94);
+      background: #0a4c6e;
+    }
+
+    /* Botão de igual especial */
+    button:nth-child(16) {
+      background: #3a2a7a;
+      border-color: #ff66cc;
+      color: #ffd9ff;
+      box-shadow: 0 0 8px #f0f;
+    }
+
+    button:nth-child(16):hover {
+      background: #9f4b9e;
+      box-shadow: 0 0 18px #ff44ee;
+      border-color: white;
+    }
+
+    /* Botão C especial */
+    button:first-child {
+      background: #5a1e2c;
+      border-color: #ff7777;
+      color: #ffcccc;
+    }
+
+    button:first-child:hover {
+      background: #b33a4a;
+      box-shadow: 0 0 14px #ff5555;
+    }
+
+    @media (max-width: 380px) {
+      .calculator { width: 280px; padding: 15px; }
+      button { padding: 12px 0; font-size: 1.2rem; }
+      .display { font-size: 1.8rem; height: 60px; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="spaceCanvas"></canvas>
+
+<div class="calculator">
+  <input type="text" id="display" class="display" disabled aria-label="visor da calculadora">
+  <div class="buttons">
+    <button onclick="handleClear()">🌙 C</button>
+    <button onclick="appendOperator('/')">÷</button>
+    <button onclick="appendOperator('*')">✧</button>
+    <button onclick="appendOperator('-')">−</button>
+    
+    <button onclick="appendNumber('7')">7</button>
+    <button onclick="appendNumber('8')">8</button>
+    <button onclick="appendNumber('9')">9</button>
+    <button onclick="appendOperator('+')">+</button>
+    
+    <button onclick="appendNumber('4')">4</button>
+    <button onclick="appendNumber('5')">5</button>
+    <button onclick="appendNumber('6')">6</button>
+    <button onclick="calculateResult()">✨ =</button>
+    
+    <button onclick="appendNumber('1')">1</button>
+    <button onclick="appendNumber('2')">2</button>
+    <button onclick="appendNumber('3')">3</button>
+    <button onclick="appendNumber('0')">0</button>
+  </div>
+</div>
+
+<script>
+  // ======================== LÓGICA DA CALCULADORA ========================
+  const displayInput = document.getElementById('display');
+  
+  // Evita múltiplos operadores consecutivos e validação amigável
+  function appendNumber(num) {
+    let current = displayInput.value;
+    // Se for erro ou vazio, recomeça
+    if (current === 'Erro' || current === 'Infinity' || current === 'NaN') {
+      displayInput.value = num;
+      return;
+    }
+    displayInput.value += num;
+  }
+  
+  function appendOperator(op) {
+    let current = displayInput.value;
+    if (current === 'Erro' || current === 'Infinity' || current === 'NaN') {
+      displayInput.value = '';
+    }
+    let lastChar = current.slice(-1);
+    // Se o último caractere já é operador, substitui pelo novo (evita ++, -- etc)
+    if (['+', '-', '*', '/'].includes(lastChar)) {
+      displayInput.value = current.slice(0, -1) + op;
+    } else {
+      displayInput.value += op;
+    }
+  }
+  
+  function handleClear() {
+    displayInput.value = '';
+  }
+  
+  function calculateResult() {
+    let expression = displayInput.value;
+    if (!expression || expression === 'Erro') {
+      displayInput.value = '';
+      return;
+    }
+    try {
+      // Substitui o símbolo visual de divisão ÷ por / e multiplicação ✧ por *
+      let cleanExpr = expression.replace(/÷/g, '/').replace(/✧/g, '*').replace(/−/g, '-');
+      // Avaliação segura com Function (alternativa ao eval, mas mantendo efeito espacial)
+      // Usei Function para evitar algumas nuances, mas mantém comportamento simples.
+      // A expressão matemática só contém números, operadores e pontos decimais.
+      if (!/^[0-9+\-*/().\s]+$/.test(cleanExpr) && !cleanExpr.includes('Math')) {
+        // Se conter caracteres estranhos além de matemática básica, trata como erro.
+        // Mas é bem restrito pra segurança.
+        if (!/^[\d+\-*/.\s()]+$/.test(cleanExpr)) {
+          throw new Error('Expressão inválida');
+        }
+      }
+      // Cálculo usando Function (alternativa mais controlada que eval direto)
+      let result;
+      // Permite operações básicas, incluindo decimais
+      const calcFunc = new Function('return (' + cleanExpr + ')');
+      result = calcFunc();
+      
+      // Tratamento de resultado infinito ou NaN
+      if (!isFinite(result)) {
+        displayInput.value = '✨ Infinito ✨';
+        setTimeout(() => {
+          if (displayInput.value === '✨ Infinito ✨') displayInput.value = '';
+        }, 1500);
+        return;
+      }
+      if (isNaN(result)) {
+        displayInput.value = '🌀 Nebulosa? Erro';
+        setTimeout(() => {
+          if (displayInput.value === '🌀 Nebulosa? Erro') displayInput.value = '';
+        }, 1200);
+        return;
+      }
+      // Formatação elegante: remove muitos decimais se necessário
+      if (Number.isInteger(result)) {
+        displayInput.value = result.toString();
+      } else {
+        displayInput.value = parseFloat(result.toFixed(8)).toString();
+      }
+    } catch (error) {
+      displayInput.value = '🌌 Erro Cósmico';
+      setTimeout(() => {
+        if (displayInput.value === '🌌 Erro Cósmico') displayInput.value = '';
+      }, 1300);
+    }
+  }
+  
+  // Suporte a teclado (teclas numéricas e operadores, Enter e Backspace)
+  document.addEventListener('keydown', (e) => {
+    const key = e.key;
+    // Números
+    if (/[0-9]/.test(key)) {
+      e.preventDefault();
+      appendNumber(key);
+    }
+    // Operadores
+    else if (key === '+') {
+      e.preventDefault();
+      appendOperator('+');
+    }
+    else if (key === '-') {
+      e.preventDefault();
+      appendOperator('-');
+    }
+    else if (key === '*') {
+      e.preventDefault();
+      appendOperator('*');
+    }
+    else if (key === '/') {
+      e.preventDefault();
+      appendOperator('/');
+    }
+    else if (key === 'Enter' || key === '=') {
+      e.preventDefault();
+      calculateResult();
+    }
+    else if (key === 'Escape' || key === 'c' || key === 'C') {
+      e.preventDefault();
+      handleClear();
+    }
+    else if (key === 'Backspace') {
+      e.preventDefault();
+      let current = displayInput.value;
+      if (current === 'Erro' || current === '✨ Infinito ✨' || current === '🌌 Erro Cósmico' || current === '🌀 Nebulosa? Erro') {
+        displayInput.value = '';
+      } else {
+        displayInput.value = current.slice(0, -1);
+      }
+    }
+  });
+  
+  // ======================== ANIMAÇÃO ESPACIAL AVANÇADA ========================
+  const canvas = document.getElementById('spaceCanvas');
+  const ctx = canvas.getContext('2d');
+  
+  let width, height;
+  let stars = [];
+  let comets = [];
+  let nebulae = [];
+  let shootingStars = [];
+  
+  // Configurações visuais do universo
+  const STAR_COUNT = 600;
+  const NEBULA_COUNT = 4;
+  
+  function initResize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    generateStars();
+    generateNebulae();
+    generateComets();
+  }
+  
+  function generateStars() {
+    stars = [];
+    for (let i = 0; i < STAR_COUNT; i++) {
+      stars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        radius: Math.random() * 2.2 + 0.8,
+        alpha: Math.random() * 0.5 + 0.3,
+        twinkleSpeed: 0.005 + Math.random() * 0.01,
+        phase: Math.random() * Math.PI * 2,
+        color: `hsl(${Math.random() * 60 + 200}, 80%, 70%)`
+      });
+    }
+  }
+  
+  function generateNebulae() {
+    nebulae = [];
+    for (let i = 0; i < NEBULA_COUNT; i++) {
+      nebulae.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        radiusX: 120 + Math.random() * 180,
+        radiusY: 80 + Math.random() * 150,
+        alpha: 0.08 + Math.random() * 0.12,
+        hue: Math.random() * 60 + 220, // tons azuis, roxos, magenta
+        driftX: (Math.random() - 0.5) * 0.2,
+        driftY: (Math.random() - 0.5) * 0.1
+      });
+    }
+  }
+  
+  function generateComets() {
+    comets = [];
+    for (let i = 0; i < 25; i++) {
+      comets.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        size: Math.random() * 2 + 1,
+        speedX: (Math.random() - 0.5) * 0.3,
+        speedY: (Math.random() - 0.5) * 0.2 + 0.1,
+        glow: Math.random() * 0.6 + 0.2
+      });
+    }
+  }
+  
+  // Estrelas cadentes
+  function createShootingStar() {
+    shootingStars.push({
+      x: Math.random() * width,
+      y: Math.random() * height * 0.4,
+      length: 12 + Math.random() * 20,
+      angle: Math.random() * Math.PI / 3 + Math.PI / 6, // diagonal descendente
+      speed: 8 + Math.random() * 12,
+      life: 1.0,
+      maxLife: 1.0,
+      tailWidth: 2.5
+    });
+  }
+  
+  // Animar estrelas cadentes periodicamente
+  setInterval(() => {
+    if (Math.random() < 0.3) createShootingStar();
+  }, 2800);
+  
+  function updateShootingStars() {
+    for (let i = 0; i < shootingStars.length; i++) {
+      const s = shootingStars[i];
+      s.x += Math.cos(s.angle) * s.speed;
+      s.y += Math.sin(s.angle) * s.speed;
+      s.life -= 0.018;
+      if (s.x > width + 100 || s.x < -100 || s.y > height + 100 || s.y < -100 || s.life <= 0) {
+        shootingStars.splice(i, 1);
+        i--;
+      }
+    }
+  }
+  
+  function drawStars(time) {
+    for (let star of stars) {
+      const twinkle = Math.sin(time * star.twinkleSpeed + star.phase) * 0.25 + 0.7;
+      ctx.beginPath();
+      ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 240, 210, ${star.alpha * twinkle})`;
+      ctx.fill();
+      // Brilho extra
+      if (star.radius > 1.5) {
+        ctx.shadowBlur = 4;
+        ctx.shadowColor = 'cyan';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+  }
+  
+  function drawNebulae() {
+    for (let neb of nebulae) {
+      // movimento suave das nebulosas
+      neb.x += neb.driftX;
+      neb.y += neb.driftY;
+      if (neb.x < -200) neb.x = width + 200;
+      if (neb.x > width + 200) neb.x = -200;
+      if (neb.y < -200) neb.y = height + 200;
+      if (neb.y > height + 200) neb.y = -200;
+      
+      const grad = ctx.createRadialGradient(neb.x, neb.y, 10, neb.x, neb.y, neb.radiusX);
+      grad.addColorStop(0, `hsla(${neb.hue}, 80%, 65%, ${neb.alpha + 0.05})`);
+      grad.addColorStop(0.5, `hsla(${neb.hue - 20}, 85%, 55%, ${neb.alpha * 0.8})`);
+      grad.addColorStop(1, `hsla(${neb.hue - 40}, 70%, 30%, 0)`);
+      ctx.beginPath();
+      ctx.ellipse(neb.x, neb.y, neb.radiusX, neb.radiusY, 0, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+  }
+  
+  function drawComets() {
+    for (let comet of comets) {
+      comet.x += comet.speedX;
+      comet.y += comet.speedY;
+      if (comet.x > width + 30) comet.x = -30;
+      if (comet.x < -30) comet.x = width + 30;
+      if (comet.y > height + 30) comet.y = -30;
+      if (comet.y < -30) comet.y = height + 30;
+      
+      ctx.beginPath();
+      ctx.arc(comet.x, comet.y, comet.size, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 180, 100, ${comet.glow * 0.7})`;
+      ctx.fill();
+      ctx.shadowBlur = 6;
+      ctx.shadowColor = '#ffaa66';
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+  
+  function drawShootingStars() {
+    for (let star of shootingStars) {
+      const endX = star.x - Math.cos(star.angle) * star.length;
+      const endY = star.y - Math.sin(star.angle) * star.length;
+      const gradient = ctx.createLinearGradient(star.x, star.y, endX, endY);
+      gradient.addColorStop(0, `rgba(255, 255, 200, ${star.life * 0.9})`);
+      gradient.addColorStop(0.7, `rgba(255, 180, 80, ${star.life * 0.5})`);
+      gradient.addColorStop(1, `rgba(100, 100, 255, 0)`);
+      ctx.beginPath();
+      ctx.moveTo(star.x, star.y);
+      ctx.lineTo(endX, endY);
+      ctx.lineWidth = star.tailWidth * star.life + 1.2;
+      ctx.strokeStyle = gradient;
+      ctx.stroke();
+      // Brilho na cabeça
+      ctx.beginPath();
+      ctx.arc(star.x, star.y, 2.2 * star.life, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 210, 150, ${star.life})`;
+      ctx.fill();
+    }
+  }
+  
+  function drawPlanetDust() {
+    // partículas de poeira cósmica ocasional
+    if (Math.random() < 0.05) {
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath();
+        ctx.arc(Math.random() * width, Math.random() * height, Math.random() * 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(180, 220, 255, ${Math.random() * 0.4})`;
+        ctx.fill();
+      }
+    }
+  }
+  
+  let animationTime = 0;
+  function animateSpace() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, width, height);
+    // Desenha fundo estelar escuro com gradiente profundo
+    const gradBg = ctx.createLinearGradient(0, 0, width, height);
+    gradBg.addColorStop(0, '#010105');
+    gradBg.addColorStop(1, '#0a0a1a');
+    ctx.fillStyle = gradBg;
+    ctx.fillRect(0, 0, width, height);
+    
+    // Nebulosas atrás das estrelas
+    drawNebulae();
+    
+    // Estrelas distantes
+    animationTime += 0.025;
+    drawStars(animationTime);
+    
+    // Cometas errantes
+    drawComets();
+    
+    // Estrelas cadentes
+    drawShootingStars();
+    updateShootingStars();
+    
+    // Poeira galáctica
+    drawPlanetDust();
+    
+    // Brilho sutil de aurora no fundo
+    if (Math.random() < 0.02) {
+      ctx.fillStyle = `rgba(60, 100, 200, 0.03)`;
+      ctx.fillRect(0, 0, width, height);
+    }
+    
+    requestAnimationFrame(animateSpace);
+  }
+  
+  window.addEventListener('resize', () => {
+    initResize();
+  });
+  
+  initResize();
+  animateSpace();
+  
+  // Criar algumas estrelas cadentes iniciais para dar vida
+  setTimeout(() => {
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => createShootingStar(), i * 800);
+    }
+  }, 500);
+</script>
+</body>
+</html>
+```
